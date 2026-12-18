@@ -142,36 +142,61 @@ public partial class RadialOverlayWindow : Window
             Data = shape, Fill = fill, Stroke = palette.Border, StrokeThickness = 2, Clip = shape
         });
 
-        var content = new StackPanel { IsHitTestVisible = false };
+        var content = new Canvas { Width = WheelSize, Height = WheelSize, IsHitTestVisible = false };
+        const double iconSize = 21, labelGap = 4;
         var icon = new Path { Data = Geometry.Parse(item.IconPath), Fill = palette.Text };
         var iconView = new Canvas { Width = 24, Height = 24 };
         iconView.Children.Add(icon);
-        content.Children.Add(new Viewbox { Width = 21, Height = 21, Child = iconView, HorizontalAlignment = HorizontalAlignment.Center });
+        var iconBox = new Viewbox { Width = iconSize, Height = iconSize, Child = iconView };
         var text = new TextBlock
         {
             Text = item.Label, FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = palette.Text,
-            Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Center,
-            TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis
+            TextAlignment = TextAlignment.Center,
+            TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis
         };
-        content.Children.Add(text);
+        text.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        double textHeight = text.DesiredSize.Height;
         bool submenu = item.Children is { Count: > 0 };
         double radius = (inner + outer) / 2 - (submenu ? 3 : 0);
         Point anchor = Polar(radius, angle);
         Point arrowCenter = Polar(outer - 12, angle);
         Rect arrowClearance = submenu ? CenteredAt(arrowCenter, new Size(16, 16)) : Rect.Empty;
-        double width = Math.Min(86, 2 * radius * Math.Sin(sweep * Math.PI / 360) - Gap);
-
-        content.Measure(new Size(width, double.PositiveInfinity));
-        Rect contentBounds = CenteredAt(anchor, content.DesiredSize);
-        while (width > 21 && (contentBounds.IntersectsWith(arrowClearance) ||
-            shape.FillContainsWithDetail(new RectangleGeometry(contentBounds)) != IntersectionDetail.FullyContains))
+        double labelOffset = (iconSize + labelGap) / 2;
+        double iconOffset = (textHeight + labelGap) / 2;
+        Point labelCenter = anchor + new Vector(0, labelOffset);
+        Point iconCenter = anchor - new Vector(0, iconOffset);
+        Vector radial = (anchor - new Point(Origin, Origin)) / radius;
+        double textWidth = AvailableWidth(labelCenter);
+        if (textWidth < text.DesiredSize.Width)
         {
-            width = Math.Max(21, width - 2);
-            content.Measure(new Size(width, double.PositiveInfinity));
-            contentBounds = CenteredAt(anchor, content.DesiredSize);
+            Vector shift = new Vector(radial.Y, -radial.X) * (labelOffset * radial.X / 2);
+            Point alternate = labelCenter + shift;
+            Rect movedIcon = CenteredAt(iconCenter + shift, new Size(iconSize, iconSize));
+            double alternateWidth = AvailableWidth(alternate);
+            if (alternateWidth > textWidth && !movedIcon.IntersectsWith(arrowClearance)
+                && shape.FillContainsWithDetail(new RectangleGeometry(movedIcon)) == IntersectionDetail.FullyContains)
+            {
+                iconCenter += shift;
+                labelCenter = alternate;
+                textWidth = alternateWidth;
+            }
         }
-        content.MaxWidth = width;
-        Place(layer, content, contentBounds.X, contentBounds.Y);
+        text.MaxWidth = textWidth;
+        text.Measure(new Size(textWidth, double.PositiveInfinity));
+        Rect iconBounds = CenteredAt(iconCenter, new Size(iconSize, iconSize));
+        Rect textBounds = CenteredAt(labelCenter, text.DesiredSize);
+        Place(content, iconBox, iconBounds.X, iconBounds.Y);
+        Place(content, text, textBounds.X, textBounds.Y);
+        layer.Children.Add(content);
+
+        double AvailableWidth(Point center)
+        {
+            double width = SafeTextWidth(center.X - Origin, center.Y - Origin, textHeight,
+                angle - sweep / 2, angle + sweep / 2, inner, outer);
+            if (!arrowClearance.IsEmpty && CenteredAt(center, new Size(width, textHeight)).IntersectsWith(arrowClearance))
+                width = Math.Min(width, 2 * Math.Max(0, Math.Abs(center.X - arrowCenter.X) - arrowClearance.Width / 2 - 1));
+            return width;
+        }
 
         Path? arrow = null;
         if (submenu)
@@ -189,6 +214,37 @@ public partial class RadialOverlayWindow : Window
 
     private static Rect CenteredAt(Point center, Size size) =>
         new(center.X - size.Width / 2, center.Y - size.Height / 2, size.Width, size.Height);
+
+    private static double SafeTextWidth(double centerX, double centerY, double height, double startAngle, double endAngle,
+        double inner, double outer, double edgePadding = 13)
+    {
+        double top = centerY - height / 2, bottom = centerY + height / 2;
+        Vector start = Polar(1, startAngle) - new Point(Origin, Origin);
+        Vector end = Polar(1, endAngle) - new Point(Origin, Origin);
+        double sidePadding = edgePadding + Gap / 2;
+
+        bool Fits(double halfWidth)
+        {
+            double left = centerX - halfWidth, right = centerX + halfWidth;
+            double nearestX = Math.Clamp(0, left, right), nearestY = Math.Clamp(0, top, bottom);
+            double farthestX = Math.Abs(centerX) + halfWidth, farthestY = Math.Abs(centerY) + height / 2;
+            return nearestX * nearestX + nearestY * nearestY >= (inner + edgePadding) * (inner + edgePadding)
+                && farthestX * farthestX + farthestY * farthestY <= (outer - edgePadding) * (outer - edgePadding)
+                && Math.Min(start.X * top, start.X * bottom) - Math.Max(start.Y * left, start.Y * right) >= sidePadding
+                && Math.Min(end.Y * left, end.Y * right) - Math.Max(end.X * top, end.X * bottom) >= sidePadding;
+        }
+
+        double low = 0, high = 70;
+        for (int i = 0; i < 12; i++)
+        {
+            double mid = (low + high) / 2;
+            if (Fits(mid))
+                low = mid;
+            else
+                high = mid;
+        }
+        return 2 * low;
+    }
 
     private void ClearRing(int level)
     {

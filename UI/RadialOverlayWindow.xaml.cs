@@ -148,6 +148,11 @@ public partial class RadialOverlayWindow : Window
         content.Children.Add(new Viewbox { Width = 21, Height = 21, Child = iconView, HorizontalAlignment = HorizontalAlignment.Center });
         var text = Text(item.Label, 11, palette.Text, FontWeights.SemiBold, content.Width);
         text.Margin = new Thickness(0, 4, 0, 0);
+        text.TextWrapping = TextWrapping.Wrap;
+        text.TextTrimming = TextTrimming.CharacterEllipsis;
+        text.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+        text.LineHeight = 13;
+        text.MaxHeight = 26;
         content.Children.Add(text);
         Point anchor = Polar((inner + outer) / 2 - (item.Children != null ? 3 : 0), angle);
         Place(layer, content, anchor.X - content.Width / 2, anchor.Y - 18);

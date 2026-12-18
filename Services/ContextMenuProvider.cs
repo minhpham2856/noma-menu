@@ -1,4 +1,8 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
 using RadialMenu.Models;
 using Icon = RadialMenu.Services.FluentIcons;
 
@@ -10,6 +14,12 @@ internal static class ContextMenuProvider
     private static readonly RadialMenuItem Settings = new("settings", "Settings", Icon.Gear, ActionType.Settings);
     private static readonly RadialMenuItem Copy = Key("copy", "Copy", Icon.Copy, "Ctrl+C");
     private static readonly RadialMenuItem Paste = Key("paste", "Paste", Icon.Clipboard, "Ctrl+V");
+    private static readonly RadialMenuItem Cut = Key("cut", "Cut", Icon.Cut, "Ctrl+X");
+    private static readonly RadialMenuItem Rename = Key("rename", "Rename", Icon.Edit, "F2");
+    private static readonly RadialMenuItem Delete = Key("delete", "Delete", Icon.Trash, "Delete");
+    private static readonly RadialMenuItem Properties = Key("properties", "Properties", Icon.Info, "Alt+Enter");
+    private static readonly RadialMenuItem NewFolder = Key("new-folder", "New Folder", Icon.Folder, "Ctrl+Shift+N");
+    private static readonly RadialMenuItem Refresh = Key("refresh", "Refresh", Icon.Reload, "F5");
     private static readonly RadialMenuItem Screenshot = Key("screenshot", "Screenshot", Icon.Camera, "Win+Shift+S");
     private static readonly RadialMenuItem Search = Key("search", "Search", Icon.Search, "Win+S");
     private static readonly RadialMenuItem Terminal = new("terminal", "Terminal", Icon.Terminal, ActionType.Launch, "terminal");
@@ -18,6 +28,8 @@ internal static class ContextMenuProvider
     private static readonly RadialMenuItem Documents = Folder("documents", "Documents", "Documents");
     private static readonly RadialMenuItem Pictures = Folder("pictures", "Pictures", "Pictures");
     private static readonly RadialMenuItem Explorer = Folder("explorer", "Explorer", "Explorer");
+    private static readonly RadialMenuItem ShellFolders =
+        Submenu("folders", "Folders", Icon.Folder, DesktopFolder, Downloads, Documents, Pictures, Terminal);
 
     private static readonly RadialMenuItem[] WindowActions =
     [
@@ -48,20 +60,19 @@ internal static class ContextMenuProvider
     [
         Copy,
         Paste,
-        Key("rename", "Rename", Icon.Edit, "F2"),
-        Key("delete", "Delete", Icon.Trash, "Delete"),
-        Key("new-folder", "New Folder", Icon.Folder, "Ctrl+Shift+N"),
-        Key("refresh", "Refresh", Icon.Reload, "F5"),
-        Submenu("folders", "Folders", Icon.Folder, DesktopFolder, Downloads, Documents, Pictures, Terminal),
-        Submenu("tools", "Tools", Icon.Gear, NativeMenu,
-            Key("properties", "Properties", Icon.Info, "Alt+Enter"), Screenshot, Search, Settings)
+        Rename,
+        Delete,
+        NewFolder,
+        Refresh,
+        ShellFolders,
+        Submenu("other", "Other", Icon.More, NativeMenu, Properties, Screenshot, Search, Settings)
     ];
 
     private static readonly RadialMenuItem[] UniversalItems =
     [
         Copy,
         Paste,
-        Key("cut", "Cut", Icon.Cut, "Ctrl+X"),
+        Cut,
         Key("undo", "Undo", Icon.Undo, "Ctrl+Z"),
         Key("select-all", "Select All", Icon.Select, "Ctrl+A"),
         Submenu("window", "Window", Icon.Window,
@@ -71,8 +82,9 @@ internal static class ContextMenuProvider
             Key("clipboard", "Clipboard", Icon.Clipboard, "Win+V"), Search, Settings)
     ];
 
-    internal static RadialContextMenu GetMenu(MenuTarget target)
+    internal static RadialContextMenu GetMenu(MenuTarget target, out ShellContextMenuService? shell)
     {
+        shell = null;
         string process = target.Process.ToLowerInvariant();
         string? browser = process switch
         {
@@ -89,12 +101,66 @@ internal static class ContextMenuProvider
             return new(AppContextKind.Browser, browser, BrowserItems);
         if (process == "explorer")
         {
-            if (string.Equals(target.WindowClass, "CabinetWClass", StringComparison.OrdinalIgnoreCase))
-                return new(AppContextKind.Explorer, "Explorer", ShellItems);
-            if (IsDesktopClass(target.WindowClass) || IsDesktopClass(target.HitClass))
-                return new(AppContextKind.Desktop, "Desktop", ShellItems);
+            bool explorer = string.Equals(target.WindowClass, "CabinetWClass", StringComparison.OrdinalIgnoreCase);
+            bool desktop = IsDesktopClass(target.WindowClass) || IsDesktopClass(target.HitClass);
+            if (explorer || desktop)
+            {
+                shell = ShellContextMenuService.TryCreate(target, !explorer);
+                return new(explorer ? AppContextKind.Explorer : AppContextKind.Desktop,
+                    explorer ? "Explorer" : "Desktop", shell == null ? ShellItems : FileItems(shell));
+            }
         }
         return new(AppContextKind.Universal, "System", UniversalItems);
+    }
+
+    private static RadialMenuItem[] FileItems(ShellContextMenuService shell)
+    {
+        var more = new List<RadialMenuItem>();
+        if (shell.Paths.Count == 1)
+        {
+            string path = shell.Paths[0];
+            if (shell.Commands.Any(command => command.Verb.Equals("runas", StringComparison.OrdinalIgnoreCase)
+                || command.Label.Equals("Run as administrator", StringComparison.OrdinalIgnoreCase))
+                || Path.GetExtension(path).Equals(".exe", StringComparison.OrdinalIgnoreCase) && File.Exists(path))
+                more.Add(ShellItem(shell, "runas", new("runas", "Run as administrator", Icon.Window, ActionType.RunAs)));
+        }
+        more.Add(new("copy-as-path", "Copy as path", Icon.Copy, ActionType.CopyAsPath));
+        if (shell.Paths.Count == 1)
+            more.Add(new("open-file-location", "Open file location", Icon.Folder, ActionType.OpenFileLocation));
+        more.AddRange([ShellItem(shell, "properties", Properties), NewFolder, Refresh, ShellFolders, Settings]);
+
+        return
+        [
+            ShellItem(shell, "open", new("open", "Open", Icon.Folder, ActionType.Open)),
+            ShellItem(shell, "copy", Copy),
+            Paste,
+            ShellItem(shell, "cut", Cut),
+            ShellItem(shell, "rename", Rename),
+            ShellItem(shell, "delete", Delete),
+            Submenu("more", "More", Icon.More, [.. more]),
+            Submenu("other", "Other", Icon.More,
+                [.. shell.Commands.Where(command => !ShellContextMenuService.IsCore(command)).Take(7).Select(OtherItem), NativeMenu])
+        ];
+    }
+
+    private static RadialMenuItem ShellItem(ShellContextMenuService shell, string verb, RadialMenuItem fallback)
+    {
+        var command = shell.Commands.FirstOrDefault(command => command.Offset.HasValue &&
+            (command.Verb.Equals(verb, StringComparison.OrdinalIgnoreCase) ||
+             command.Label.Equals(fallback.Label, StringComparison.OrdinalIgnoreCase)));
+        return command?.Offset is int offset ? Command(offset, fallback.Label, fallback.IconPath) : fallback;
+    }
+
+    private static RadialMenuItem OtherItem(ShellContextMenuService.ShellCommand command) =>
+        command.Offset is int offset ? Command(offset, command.Label, Icon.Menu)
+            : Submenu("shell-submenu", command.Label, Icon.Folder,
+                command.Children.Count <= 8 ? command.Children.Select(OtherItem).ToArray()
+                    : [.. command.Children.Take(7).Select(OtherItem), NativeMenu]);
+
+    private static RadialMenuItem Command(int offset, string label, string icon)
+    {
+        string id = offset.ToString(CultureInfo.InvariantCulture);
+        return new($"shell-{id}", label, icon, ActionType.ShellCommand, id);
     }
 
     private static bool IsDesktopClass(string windowClass) =>

@@ -12,7 +12,11 @@ namespace RadialMenu.Models;
 
 internal enum AppContextKind { Desktop, Explorer, Browser, Universal }
 internal enum AppTheme { DarkSlate, NebulaBlue, EmeraldSlate, CrimsonCarbon, OceanBlue, Custom }
-internal enum ActionType { Shortcut, Folder, Launch, NativeMenu, Settings, Submenu }
+internal enum ActionType
+{
+    Shortcut, Folder, Launch, NativeMenu, Settings, Submenu, ShellCommand,
+    Open, RunAs, CopyAsPath, OpenFileLocation
+}
 
 internal sealed record RadialMenuItem(
     string Id, string Label, string IconPath, ActionType ActionType, string? ActionPayload = null,

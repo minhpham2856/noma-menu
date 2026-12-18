@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
+using System.Windows;
 using RadialMenu.Hooks;
 using RadialMenu.Models;
 using RadialMenu.Native;
@@ -11,7 +12,7 @@ namespace RadialMenu.Services;
 
 internal sealed class ActionExecutor(MouseHookService hook, Action openSettings)
 {
-    internal void Execute(RadialMenuItem item, MenuTarget target)
+    internal void Execute(RadialMenuItem item, MenuTarget target, ShellContextMenuService? shell)
     {
         switch (item.ActionType)
         {
@@ -37,6 +38,22 @@ internal sealed class ActionExecutor(MouseHookService hook, Action openSettings)
                 break;
             case ActionType.Settings:
                 openSettings();
+                break;
+            case ActionType.ShellCommand when shell != null:
+                shell.Invoke(int.Parse(item.ActionPayload!, CultureInfo.InvariantCulture), target.Window);
+                break;
+            case ActionType.Open when shell != null:
+                foreach (string path in shell.Paths)
+                    Start(path);
+                break;
+            case ActionType.RunAs when shell?.Paths.Count == 1:
+                Process.Start(new ProcessStartInfo(shell.Paths[0]) { UseShellExecute = true, Verb = "runas" });
+                break;
+            case ActionType.CopyAsPath when shell != null:
+                Clipboard.SetText(string.Join(Environment.NewLine, shell.Paths.Select(path => $"\"{path}\"")));
+                break;
+            case ActionType.OpenFileLocation when shell?.Paths.Count == 1:
+                Start("explorer.exe", $"/select,\"{shell.Paths[0]}\"");
                 break;
         }
     }

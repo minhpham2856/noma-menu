@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Security;
 using System.Threading;
 using System.Windows;
@@ -25,6 +26,7 @@ public partial class App : Application
     private RadialOverlayWindow? overlay;
     private SettingsWindow? settingsWindow;
     private MenuTarget? currentTarget;
+    private ShellContextMenuService? currentShell;
     private Forms.NotifyIcon? tray;
     private Forms.ContextMenuStrip? trayMenu;
     private Forms.ToolStripMenuItem? enableItem, darkItem, nebulaItem;
@@ -47,7 +49,7 @@ public partial class App : Application
         }
         catch (Win32Exception ex)
         {
-            MessageBox.Show(ex.Message, "Could not start Noma Menu", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(ex.Message, "Could not start NomaMenu", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
             return;
         }
@@ -73,7 +75,7 @@ public partial class App : Application
             return;
         currentTarget = target;
         hook.MenuOpen = true;
-        overlay.Open(ContextMenuProvider.GetMenu(target), settings, target.Point);
+        overlay.Open(ContextMenuProvider.GetMenu(target, out currentShell), settings, target.Point);
     }
 
     private void CloseOverlay()
@@ -82,21 +84,25 @@ public partial class App : Application
             hook.MenuOpen = false;
         currentTarget = null;
         overlay?.Hide();
+        currentShell?.Dispose();
+        currentShell = null;
     }
 
     private void ExecuteAction(RadialMenuItem item)
     {
         var target = currentTarget;
+        using var shell = currentShell;
+        currentShell = null;
         CloseOverlay();
         if (target == null)
             return;
         try
         {
-            executor?.Execute(item, target);
+            executor?.Execute(item, target, shell);
         }
-        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or ArgumentException)
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or ArgumentException or COMException)
         {
-            tray?.ShowBalloonTip(3500, "Noma Menu", ex.Message, Forms.ToolTipIcon.Warning);
+            tray?.ShowBalloonTip(3500, "NomaMenu", ex.Message, Forms.ToolTipIcon.Warning);
         }
     }
 
@@ -163,7 +169,7 @@ public partial class App : Application
     {
         if (tray == null || enableItem == null || darkItem == null || nebulaItem == null)
             return;
-        tray.Text = settings.Enabled ? "Noma Menu (enabled)" : "Noma Menu (disabled)";
+        tray.Text = settings.Enabled ? "NomaMenu (enabled)" : "NomaMenu (disabled)";
         enableItem.Text = settings.Enabled ? "Disable" : "Enable";
         darkItem.Checked = settings.Theme == AppTheme.DarkSlate;
         nebulaItem.Checked = settings.Theme == AppTheme.NebulaBlue;
@@ -171,6 +177,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        currentShell?.Dispose();
         hook?.Dispose();
         tray?.Dispose();
         trayMenu?.Dispose();

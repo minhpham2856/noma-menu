@@ -7,5 +7,9 @@
     <AssemblyName>RadialMenu</AssemblyName>
     <Nullable>enable</Nullable>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\NomaMenu.ico</ApplicationIcon>
   </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="Assets\Nunito-*.ttf;Assets\*-OFL.txt;Assets\*-MIT.txt" />
+  </ItemGroup>
 </Project>

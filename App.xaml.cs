@@ -1,10 +1,8 @@
 using System;
 using System.ComponentModel;
 using System.Drawing;
-using System.Drawing.Drawing2D;
 using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Security;
 using System.Threading;
 using System.Windows;
@@ -49,7 +47,7 @@ public partial class App : Application
         }
         catch (Win32Exception ex)
         {
-            MessageBox.Show(ex.Message, "Could not start Radial Menu", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(ex.Message, "Could not start Noma Menu", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
             return;
         }
@@ -98,7 +96,7 @@ public partial class App : Application
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or ArgumentException)
         {
-            tray?.ShowBalloonTip(3500, "Radial Menu", ex.Message, Forms.ToolTipIcon.Warning);
+            tray?.ShowBalloonTip(3500, "Noma Menu", ex.Message, Forms.ToolTipIcon.Warning);
         }
     }
 
@@ -155,7 +153,7 @@ public partial class App : Application
         trayMenu = new Forms.ContextMenuStrip();
         trayMenu.Items.AddRange([enableItem, themeMenu, new Forms.ToolStripMenuItem("Settings", null, (_, _) => OpenSettings()),
             new Forms.ToolStripSeparator(), new Forms.ToolStripMenuItem("Exit", null, (_, _) => Shutdown())]);
-        trayIcon = MakeTrayIcon();
+        trayIcon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!) ?? SystemIcons.Application;
         tray = new Forms.NotifyIcon { Icon = trayIcon, ContextMenuStrip = trayMenu, Visible = true };
         tray.DoubleClick += (_, _) => OpenSettings();
         RefreshTray();
@@ -165,39 +163,11 @@ public partial class App : Application
     {
         if (tray == null || enableItem == null || darkItem == null || nebulaItem == null)
             return;
-        tray.Text = settings.Enabled ? "Radial Menu (enabled)" : "Radial Menu (disabled)";
+        tray.Text = settings.Enabled ? "Noma Menu (enabled)" : "Noma Menu (disabled)";
         enableItem.Text = settings.Enabled ? "Disable" : "Enable";
         darkItem.Checked = settings.Theme == AppTheme.DarkSlate;
         nebulaItem.Checked = settings.Theme == AppTheme.NebulaBlue;
     }
-
-    private static Icon MakeTrayIcon()
-    {
-        using var bitmap = new Bitmap(32, 32);
-        using var graphics = Graphics.FromImage(bitmap);
-        using var background = new SolidBrush(Color.FromArgb(31, 35, 50));
-        using var ring = new Pen(Color.FromArgb(197, 180, 255), 5);
-        using var accent = new Pen(Color.FromArgb(246, 164, 85), 5);
-        using var center = new SolidBrush(Color.FromArgb(245, 246, 255));
-        graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        graphics.FillEllipse(background, 0, 0, 32, 32);
-        for (int i = 0; i < 8; i++)
-            graphics.DrawArc(i == 0 ? accent : ring, 5, 5, 22, 22, -110 + i * 45, 35);
-        graphics.FillEllipse(center, 13, 13, 6, 6);
-        nint handle = bitmap.GetHicon();
-        try
-        {
-            using var source = Icon.FromHandle(handle);
-            return (Icon)source.Clone();
-        }
-        finally
-        {
-            DestroyIcon(handle);
-        }
-    }
-
-    [DllImport("user32.dll")]
-    private static extern bool DestroyIcon(nint handle);
 
     protected override void OnExit(ExitEventArgs e)
     {

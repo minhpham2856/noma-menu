@@ -31,7 +31,7 @@ public partial class RadialOverlayWindow : Window
     }
 
     private sealed record Slice(RadialMenuItem Item, double Angle, Geometry Shape,
-        SolidColorBrush Fill, TranslateTransform Offset, StackPanel Content);
+        SolidColorBrush Fill, TranslateTransform Offset, Path Icon, TextBlock Label);
 
     private readonly List<Slice>[] rings = [[], [], []];
     private readonly Canvas[] panels;
@@ -142,13 +142,10 @@ public partial class RadialOverlayWindow : Window
         });
 
         var content = new StackPanel { Width = level == 0 ? 76 : 82, RenderTransform = offset, IsHitTestVisible = false };
-        var icon = new Path
-        {
-            Data = Geometry.Parse(item.IconPath), Width = 19, Height = 19, Stretch = Stretch.Uniform,
-            HorizontalAlignment = HorizontalAlignment.Center, Stroke = palette.Text, StrokeThickness = 1.65,
-            StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round
-        };
-        content.Children.Add(icon);
+        var icon = new Path { Data = Geometry.Parse(item.IconPath), Fill = palette.Text };
+        var iconView = new Canvas { Width = 24, Height = 24 };
+        iconView.Children.Add(icon);
+        content.Children.Add(new Viewbox { Width = 21, Height = 21, Child = iconView, HorizontalAlignment = HorizontalAlignment.Center });
         var text = Text(item.Label, 11, palette.Text, FontWeights.SemiBold, content.Width);
         text.Margin = new Thickness(0, 4, 0, 0);
         content.Children.Add(text);
@@ -164,7 +161,7 @@ public partial class RadialOverlayWindow : Window
         }
 
         panels[level].Children.Add(layer);
-        rings[level].Add(new(item, angle, shape, fill, offset, content));
+        rings[level].Add(new(item, angle, shape, fill, offset, icon, text));
     }
 
     private void ClearRing(int level)
@@ -310,14 +307,7 @@ public partial class RadialOverlayWindow : Window
     {
         var color = new ColorAnimation(active ? palette.Highlight : palette.Fill, TimeSpan.FromMilliseconds(95));
         slice.Fill.BeginAnimation(SolidColorBrush.ColorProperty, color);
-        foreach (var element in slice.Content.Children)
-        {
-            var ink = active ? palette.HoverText : palette.Text;
-            if (element is TextBlock text)
-                text.Foreground = ink;
-            if (element is Path icon)
-                icon.Stroke = ink;
-        }
+        slice.Icon.Fill = slice.Label.Foreground = active ? palette.HoverText : palette.Text;
         var position = Polar(active ? 4 : 0, slice.Angle);
         Animate(slice.Offset, TranslateTransform.XProperty, null, position.X - Origin, 95);
         Animate(slice.Offset, TranslateTransform.YProperty, null, position.Y - Origin, 95);

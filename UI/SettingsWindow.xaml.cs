@@ -3,7 +3,9 @@ using System.IO;
 using System.Security;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
+using Microsoft.Win32;
 using RadialMenu.Models;
 
 namespace RadialMenu.UI;
@@ -18,6 +20,11 @@ public partial class SettingsWindow : Window
     internal SettingsWindow(AppSettings settings)
     {
         InitializeComponent();
+        if (Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 0)
+        {
+            Resources["Paper"] = Brushes.Black;
+            Resources["Ink"] = Brushes.White;
+        }
         colorFields = [(AccentBox, AccentSwatch), (BackgroundBox, BackgroundSwatch), (BorderBox, BorderSwatch), (TextBoxColor, TextSwatch)];
         EnabledBox.IsChecked = settings.Enabled;
         StartupBox.IsChecked = settings.StartWithWindows;
@@ -96,4 +103,10 @@ public partial class SettingsWindow : Window
     }
 
     private void OnCancel(object sender, RoutedEventArgs e) => Close();
+
+    private void OnHeaderDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.LeftButton == MouseButtonState.Pressed)
+            DragMove();
+    }
 }

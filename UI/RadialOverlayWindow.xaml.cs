@@ -11,6 +11,7 @@ using System.Windows.Shapes;
 using System.Windows.Threading;
 using RadialMenu.Models;
 using RadialMenu.Native;
+using RadialMenu.Services;
 
 namespace RadialMenu.UI;
 
@@ -18,6 +19,7 @@ public partial class RadialOverlayWindow : Window
 {
     private const double WheelSize = 700, Origin = WheelSize / 2, HubRadius = 50.0;
     private const double Gap = 6.0, RingThickness = 84.0, CornerRadius = 6.0;
+    private static readonly Geometry Chevron = Geometry.Parse(FluentIcons.ChevronRight);
 
     private sealed record Palette(Color Fill, Color Highlight, Brush Border, Brush Hub, Brush Accent, Brush Text, Brush HoverText)
     {
@@ -31,7 +33,7 @@ public partial class RadialOverlayWindow : Window
     }
 
     private sealed record Slice(RadialMenuItem Item, double Angle, Geometry Shape,
-        SolidColorBrush Fill, TranslateTransform Offset, Path Icon, TextBlock Label);
+        SolidColorBrush Fill, Path Icon, TextBlock Label, Path? Arrow);
 
     private readonly List<Slice>[] rings = [[], [], []];
     private readonly Canvas[] panels;
@@ -102,7 +104,7 @@ public partial class RadialOverlayWindow : Window
         var badge = new Ellipse { Width = 5, Height = 5, Fill = palette.Accent };
         Place(Hub, badge, Origin - 2.5, Origin - 36);
         Place(Hub, Text(label, 13, palette.Text, FontWeights.SemiBold, 90), Origin - 45, Origin - 25);
-        nativeLabel = Text("Native menu", 11, palette.Accent, FontWeights.SemiBold, 90);
+        nativeLabel = Text("Native", 11, palette.Accent, FontWeights.SemiBold, 90);
         Place(Hub, nativeLabel, Origin - 45, Origin - 3);
         dismissLabel = Text("×  Dismiss", 10, palette.Text, FontWeights.Normal, 90);
         Place(Hub, dismissLabel, Origin - 45, Origin + 16);
@@ -133,7 +135,6 @@ public partial class RadialOverlayWindow : Window
     private void AddSlice(int level, RadialMenuItem item, double angle, double sweep, double inner, double outer)
     {
         var layer = new Canvas { Width = WheelSize, Height = WheelSize };
-        var offset = new TranslateTransform();
         var fill = new SolidColorBrush(palette.Fill);
         var shape = Wedge(angle, sweep, inner, outer);
         layer.Children.Add(new Path
@@ -141,33 +142,53 @@ public partial class RadialOverlayWindow : Window
             Data = shape, Fill = fill, Stroke = palette.Border, StrokeThickness = 2, Clip = shape
         });
 
-        var content = new StackPanel { Width = level == 0 ? 76 : 82, RenderTransform = offset, IsHitTestVisible = false };
+        var content = new StackPanel { IsHitTestVisible = false };
         var icon = new Path { Data = Geometry.Parse(item.IconPath), Fill = palette.Text };
         var iconView = new Canvas { Width = 24, Height = 24 };
         iconView.Children.Add(icon);
         content.Children.Add(new Viewbox { Width = 21, Height = 21, Child = iconView, HorizontalAlignment = HorizontalAlignment.Center });
-        var text = Text(item.Label, 11, palette.Text, FontWeights.SemiBold, content.Width);
-        text.Margin = new Thickness(0, 4, 0, 0);
-        text.TextWrapping = TextWrapping.Wrap;
-        text.TextTrimming = TextTrimming.CharacterEllipsis;
-        text.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
-        text.LineHeight = 13;
-        text.MaxHeight = 26;
-        content.Children.Add(text);
-        Point anchor = Polar((inner + outer) / 2 - (item.Children != null ? 3 : 0), angle);
-        Place(layer, content, anchor.X - content.Width / 2, anchor.Y - 18);
-
-        if (item.Children != null)
+        var text = new TextBlock
         {
-            Point tip = Polar(outer - 5, angle);
-            Point left = Polar(outer - 13, angle - Degrees(4 / outer));
-            Point right = Polar(outer - 13, angle + Degrees(4 / outer));
-            layer.Children.Add(new Polygon { Points = new PointCollection([tip, left, right]), Fill = Brushes.White, IsHitTestVisible = false });
-        }
+            Text = item.Label, FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = palette.Text,
+            Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Center,
+            TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis
+        };
+        content.Children.Add(text);
+        bool submenu = item.Children is { Count: > 0 };
+        double radius = (inner + outer) / 2 - (submenu ? 3 : 0);
+        Point anchor = Polar(radius, angle);
+        Point arrowCenter = Polar(outer - 12, angle);
+        Rect arrowClearance = submenu ? CenteredAt(arrowCenter, new Size(16, 16)) : Rect.Empty;
+        double width = Math.Min(86, 2 * radius * Math.Sin(sweep * Math.PI / 360) - Gap);
 
+        content.Measure(new Size(width, double.PositiveInfinity));
+        Rect contentBounds = CenteredAt(anchor, content.DesiredSize);
+        while (width > 21 && (contentBounds.IntersectsWith(arrowClearance) ||
+            shape.FillContainsWithDetail(new RectangleGeometry(contentBounds)) != IntersectionDetail.FullyContains))
+        {
+            width = Math.Max(21, width - 2);
+            content.Measure(new Size(width, double.PositiveInfinity));
+            contentBounds = CenteredAt(anchor, content.DesiredSize);
+        }
+        content.MaxWidth = width;
+        Place(layer, content, contentBounds.X, contentBounds.Y);
+
+        Path? arrow = null;
+        if (submenu)
+        {
+            arrow = new Path
+            {
+                Data = Chevron, Fill = palette.Text, Width = 10, Height = 10, Stretch = Stretch.Uniform,
+                RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new RotateTransform(angle), IsHitTestVisible = false
+            };
+            Place(layer, arrow, arrowCenter.X - arrow.Width / 2, arrowCenter.Y - arrow.Height / 2);
+        }
         panels[level].Children.Add(layer);
-        rings[level].Add(new(item, angle, shape, fill, offset, icon, text));
+        rings[level].Add(new(item, angle, shape, fill, icon, text, arrow));
     }
+
+    private static Rect CenteredAt(Point center, Size size) =>
+        new(center.X - size.Width / 2, center.Y - size.Height / 2, size.Width, size.Height);
 
     private void ClearRing(int level)
     {
@@ -312,10 +333,10 @@ public partial class RadialOverlayWindow : Window
     {
         var color = new ColorAnimation(active ? palette.Highlight : palette.Fill, TimeSpan.FromMilliseconds(95));
         slice.Fill.BeginAnimation(SolidColorBrush.ColorProperty, color);
-        slice.Icon.Fill = slice.Label.Foreground = active ? palette.HoverText : palette.Text;
-        var position = Polar(active ? 4 : 0, slice.Angle);
-        Animate(slice.Offset, TranslateTransform.XProperty, null, position.X - Origin, 95);
-        Animate(slice.Offset, TranslateTransform.YProperty, null, position.Y - Origin, 95);
+        var ink = active ? palette.HoverText : palette.Text;
+        slice.Icon.Fill = slice.Label.Foreground = ink;
+        if (slice.Arrow != null)
+            slice.Arrow.Fill = ink;
     }
 
     private static void Animate(Animatable target, DependencyProperty property, double? from, double to, int milliseconds)

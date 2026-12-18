@@ -248,7 +248,8 @@ internal sealed class ShellContextMenuService : IDisposable
         CoreVerbs.Contains(command.Verb) || CoreLabels.Contains(command.Label);
 
     private static string CleanLabel(string text) =>
-        Regex.Replace(text.Split('\t')[0], "&&|&", match => match.Length == 2 ? "&" : "").Trim();
+        Regex.Replace(text.Split('\t')[0], "&&|&", match => match.Length == 2 ? "&" : "")
+            .Trim().TrimEnd('.', '…').TrimEnd();
 
     internal void Invoke(int offset, nint owner)
     {

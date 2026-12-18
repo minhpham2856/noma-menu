@@ -10,7 +10,7 @@ namespace RadialMenu.Services;
 
 internal static class ContextMenuProvider
 {
-    private static readonly RadialMenuItem NativeMenu = new("native", "Native Menu", Icon.Menu, ActionType.NativeMenu);
+    private static readonly RadialMenuItem NativeMenu = new("native", "Native", Icon.Menu, ActionType.NativeMenu);
     private static readonly RadialMenuItem Settings = new("settings", "Settings", Icon.Gear, ActionType.Settings);
     private static readonly RadialMenuItem Copy = Key("copy", "Copy", Icon.Copy, "Ctrl+C");
     private static readonly RadialMenuItem Paste = Key("paste", "Paste", Icon.Clipboard, "Ctrl+V");
@@ -18,7 +18,7 @@ internal static class ContextMenuProvider
     private static readonly RadialMenuItem Rename = Key("rename", "Rename", Icon.Edit, "F2");
     private static readonly RadialMenuItem Delete = Key("delete", "Delete", Icon.Trash, "Delete");
     private static readonly RadialMenuItem Properties = Key("properties", "Properties", Icon.Info, "Alt+Enter");
-    private static readonly RadialMenuItem NewFolder = Key("new-folder", "New Folder", Icon.Folder, "Ctrl+Shift+N");
+    private static readonly RadialMenuItem NewFolder = Key("new-folder", "Folder", Icon.Folder, "Ctrl+Shift+N");
     private static readonly RadialMenuItem Refresh = Key("refresh", "Refresh", Icon.Reload, "F5");
     private static readonly RadialMenuItem Screenshot = Key("screenshot", "Screenshot", Icon.Camera, "Win+Shift+S");
     private static readonly RadialMenuItem Search = Key("search", "Search", Icon.Search, "Win+S");
@@ -33,8 +33,8 @@ internal static class ContextMenuProvider
 
     private static readonly RadialMenuItem[] WindowActions =
     [
-        Key("snap-left", "Snap Left", Icon.Left, "Win+Left"),
-        Key("snap-right", "Snap Right", Icon.Right, "Win+Right"),
+        Key("snap-left", "Left", Icon.Left, "Win+Left"),
+        Key("snap-right", "Right", Icon.Right, "Win+Right"),
         Key("maximize", "Maximize", Icon.Window, "Win+Up"),
         Key("minimize", "Minimize", Icon.Minus, "Win+Down")
     ];
@@ -44,13 +44,13 @@ internal static class ContextMenuProvider
         Key("back", "Back", Icon.Left, "Alt+Left"),
         Key("forward", "Forward", Icon.Right, "Alt+Right"),
         Key("reload", "Reload", Icon.Reload, "Ctrl+R"),
-        Key("new-tab", "New Tab", Icon.Plus, "Ctrl+T"),
+        Key("new-tab", "Tab", Icon.Plus, "Ctrl+T"),
         Copy,
         Paste,
         Key("find", "Find", Icon.Search, "Ctrl+F"),
         Submenu("more", "More", Icon.More,
-            Key("close-tab", "Close Tab", Icon.Close, "Ctrl+W"),
-            Key("reopen-tab", "Reopen Tab", Icon.Undo, "Ctrl+Shift+T"),
+            Key("close-tab", "Close", Icon.Close, "Ctrl+W"),
+            Key("reopen-tab", "Reopen", Icon.Undo, "Ctrl+Shift+T"),
             Key("devtools", "DevTools", Icon.Terminal, "F12"),
             NativeMenu,
             Submenu("window", "Window", Icon.Window, WindowActions))
@@ -74,7 +74,7 @@ internal static class ContextMenuProvider
         Paste,
         Cut,
         Key("undo", "Undo", Icon.Undo, "Ctrl+Z"),
-        Key("select-all", "Select All", Icon.Select, "Ctrl+A"),
+        Key("select-all", "All", Icon.Select, "Ctrl+A"),
         Submenu("window", "Window", Icon.Window,
             [..WindowActions, Key("close", "Close", Icon.Close, "Alt+F4")]),
         Submenu("folders", "Folders", Icon.Folder, DesktopFolder, Downloads, Documents, Explorer, Terminal),
@@ -122,11 +122,11 @@ internal static class ContextMenuProvider
             if (shell.Commands.Any(command => command.Verb.Equals("runas", StringComparison.OrdinalIgnoreCase)
                 || command.Label.Equals("Run as administrator", StringComparison.OrdinalIgnoreCase))
                 || Path.GetExtension(path).Equals(".exe", StringComparison.OrdinalIgnoreCase) && File.Exists(path))
-                more.Add(ShellItem(shell, "runas", new("runas", "Run as administrator", Icon.Window, ActionType.RunAs)));
+                more.Add(ShellItem(shell, "runas", new("runas", "Admin", Icon.Window, ActionType.RunAs), "Run as administrator"));
         }
-        more.Add(new("copy-as-path", "Copy as path", Icon.Copy, ActionType.CopyAsPath));
+        more.Add(new("copy-as-path", "Path", Icon.Copy, ActionType.CopyAsPath));
         if (shell.Paths.Count == 1)
-            more.Add(new("open-file-location", "Open file location", Icon.Folder, ActionType.OpenFileLocation));
+            more.Add(new("open-file-location", "Locate", Icon.Folder, ActionType.OpenFileLocation));
         more.AddRange([ShellItem(shell, "properties", Properties), NewFolder, Refresh, ShellFolders, Settings]);
 
         return
@@ -143,11 +143,11 @@ internal static class ContextMenuProvider
         ];
     }
 
-    private static RadialMenuItem ShellItem(ShellContextMenuService shell, string verb, RadialMenuItem fallback)
+    private static RadialMenuItem ShellItem(ShellContextMenuService shell, string verb, RadialMenuItem fallback, string? nativeLabel = null)
     {
         var command = shell.Commands.FirstOrDefault(command => command.Offset.HasValue &&
             (command.Verb.Equals(verb, StringComparison.OrdinalIgnoreCase) ||
-             command.Label.Equals(fallback.Label, StringComparison.OrdinalIgnoreCase)));
+             command.Label.Equals(nativeLabel ?? fallback.Label, StringComparison.OrdinalIgnoreCase)));
         return command?.Offset is int offset ? Command(offset, fallback.Label, fallback.IconPath) : fallback;
     }
 

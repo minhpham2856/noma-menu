@@ -1,0 +1,134 @@
+<Window x:Class="RadialMenu.UI.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Radial Menu Settings" Width="490" SizeToContent="Height"
+        WindowStartupLocation="CenterScreen" Background="#171B25" Foreground="#F7F9FF"
+        FontFamily="Segoe UI" FontSize="13" ResizeMode="NoResize" UseLayoutRounding="True">
+  <Window.Resources>
+    <Style TargetType="TextBox">
+      <Setter Property="Background" Value="#171B25"/>
+      <Setter Property="Foreground" Value="#F7F9FF"/>
+      <Setter Property="CaretBrush" Value="#F7F9FF"/>
+      <Setter Property="BorderBrush" Value="#4C5973"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="8,5"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="TextBox">
+            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6">
+              <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"/>
+            </Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="Button">
+      <Setter Property="Background" Value="#343E52"/>
+      <Setter Property="Foreground" Value="#F7F9FF"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="ButtonShell" Background="{TemplateBinding Background}" CornerRadius="7"
+                    Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="ButtonShell" Property="Opacity" Value="0.84"/>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="ButtonShell" Property="Opacity" Value="0.64"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="ColorSwatch" TargetType="Border">
+      <Setter Property="Width" Value="22"/>
+      <Setter Property="Height" Value="22"/>
+      <Setter Property="CornerRadius" Value="5"/>
+      <Setter Property="BorderBrush" Value="#526078"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Margin" Value="0,0,7,0"/>
+    </Style>
+  </Window.Resources>
+  <Grid Margin="24">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+    <StackPanel>
+      <TextBlock Text="RADIAL MENU" Foreground="#B8AAFC" FontWeight="SemiBold" FontSize="11"/>
+      <TextBlock Text="Settings" FontSize="30" FontWeight="SemiBold" Margin="0,2,0,0"/>
+      <TextBlock Text="Right-click to open. Hold Shift to use the original menu." Margin="0,5,0,16"
+                 Foreground="#BDCADF" TextWrapping="Wrap"/>
+    </StackPanel>
+    <Border Grid.Row="1" Background="#232A38" BorderBrush="#343E52" BorderThickness="1" CornerRadius="10" Padding="16">
+      <StackPanel>
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,18">
+          <CheckBox x:Name="EnabledBox" Content="Enable radial right-click" Foreground="#F7F9FF" Margin="0,0,20,0"/>
+          <CheckBox x:Name="StartupBox" Content="Start with Windows" Foreground="#F7F9FF"/>
+        </StackPanel>
+        <TextBlock Text="Appearance" FontSize="16" FontWeight="SemiBold"/>
+        <TextBlock Text="Choose a preset or enter custom hex colors." Foreground="#BDCADF" Margin="0,3,0,7"/>
+        <ComboBox x:Name="ThemeBox" AutomationProperties.Name="Color preset" Height="28" Margin="0,0,0,11">
+          <ComboBoxItem Content="Dark Amber"/>
+          <ComboBoxItem Content="Nebula Violet"/>
+          <ComboBoxItem Content="Emerald Slate"/>
+          <ComboBoxItem Content="Crimson Carbon"/>
+          <ComboBoxItem Content="Ocean Blue"/>
+          <ComboBoxItem Content="Custom"/>
+        </ComboBox>
+        <UniformGrid Columns="2" Margin="-4,0,-4,0">
+          <StackPanel Margin="4,0,4,9">
+            <TextBlock Text="Accent" Margin="0,0,0,4"/>
+            <DockPanel>
+              <Border x:Name="AccentSwatch" Style="{StaticResource ColorSwatch}"/>
+              <TextBox x:Name="AccentBox" AutomationProperties.Name="Accent hex color" MaxLength="7"/>
+            </DockPanel>
+          </StackPanel>
+          <StackPanel Margin="4,0,4,9">
+            <TextBlock Text="Background" Margin="0,0,0,4"/>
+            <DockPanel>
+              <Border x:Name="BackgroundSwatch" Style="{StaticResource ColorSwatch}"/>
+              <TextBox x:Name="BackgroundBox" AutomationProperties.Name="Background hex color" MaxLength="7"/>
+            </DockPanel>
+          </StackPanel>
+          <StackPanel Margin="4,0,4,9">
+            <TextBlock Text="Border" Margin="0,0,0,4"/>
+            <DockPanel>
+              <Border x:Name="BorderSwatch" Style="{StaticResource ColorSwatch}"/>
+              <TextBox x:Name="BorderBox" AutomationProperties.Name="Border hex color" MaxLength="7"/>
+            </DockPanel>
+          </StackPanel>
+          <StackPanel Margin="4,0,4,9">
+            <TextBlock Text="Text" Margin="0,0,0,4"/>
+            <DockPanel>
+              <Border x:Name="TextSwatch" Style="{StaticResource ColorSwatch}"/>
+              <TextBox x:Name="TextBoxColor" AutomationProperties.Name="Text hex color" MaxLength="7"/>
+            </DockPanel>
+          </StackPanel>
+        </UniformGrid>
+        <DockPanel Margin="0,2,0,17">
+          <TextBlock Text="Opacity" Width="58" VerticalAlignment="Center"/>
+          <TextBlock DockPanel.Dock="Right" Width="45" TextAlignment="Right" VerticalAlignment="Center"
+                     Text="{Binding ElementName=OpacitySlider, Path=Value, StringFormat=P0}"/>
+          <Slider x:Name="OpacitySlider" AutomationProperties.Name="Menu opacity" Minimum="0.70" Maximum="1"
+                  TickFrequency="0.01" IsSnapToTickEnabled="True" VerticalAlignment="Center"/>
+        </DockPanel>
+        <TextBlock Text="Excluded processes" FontWeight="SemiBold" Margin="0,0,0,3"/>
+        <TextBlock Text="One process per line, for example notepad.exe" Foreground="#BDCADF" Margin="0,0,0,7"/>
+        <TextBox x:Name="ExcludedBox" AutomationProperties.Name="Excluded processes" Height="55"
+                 AcceptsReturn="True" VerticalScrollBarVisibility="Auto"/>
+      </StackPanel>
+    </Border>
+    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,17,0,0">
+      <Button Content="Cancel" Click="OnCancel" IsCancel="True" Padding="15,5" Margin="0,0,8,0"/>
+      <Button Content="Save settings" Click="OnSave" IsDefault="True" Padding="15,5"
+              Background="#B8AAFC" Foreground="#171B25" FontWeight="SemiBold"/>
+    </StackPanel>
+  </Grid>
+</Window>
